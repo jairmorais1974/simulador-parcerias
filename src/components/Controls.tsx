@@ -43,13 +43,13 @@ export function SliderControl({
 
   return (
     <div className="flex flex-col gap-1.5 group">
-      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.15em] group-focus-within:text-blue-600 group-hover:text-slate-600 transition-colors">
+      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider group-focus-within:text-blue-600 group-hover:text-slate-900 transition-colors">
         {label}
       </label>
       <div className="
-        relative flex items-center bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5
-        hover:border-slate-300 focus-within:border-blue-500/70 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/5
-        transition-all duration-300
+        relative flex items-center bg-slate-50/80 border border-slate-200 rounded-xl px-4 py-2.5
+        hover:border-slate-300 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10
+        transition-all duration-300 shadow-sm
       ">
         <input
           type={isCurrency ? "text" : "number"}
@@ -57,8 +57,8 @@ export function SliderControl({
           onChange={handleChange}
           onBlur={handleBlur}
           className={`
-            w-full bg-transparent text-sm font-bold tabular-nums outline-none border-0 p-0 focus:ring-0
-            ${accentColor === 'blue' ? 'text-blue-600' : 'text-emerald-600'}
+            w-full bg-transparent text-sm font-bold font-mono outline-none border-0 p-0 focus:ring-0
+            ${accentColor === 'blue' ? 'text-blue-700' : 'text-emerald-700'}
           `}
         />
       </div>
@@ -81,15 +81,15 @@ export function RangeSlider({
   return (
     <div className="flex flex-col gap-2 group">
       <div className="flex items-center justify-between">
-        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.15em] group-hover:text-blue-600 transition-colors">
+        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider group-hover:text-blue-600 transition-colors">
           {label}
         </label>
-        <span className="px-2 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-black rounded-md tabular-nums">
+        <span className="px-2.5 py-1 bg-blue-100 border border-blue-200 text-blue-800 text-xs font-extrabold rounded-lg font-mono">
           {value}{suffix}
         </span>
       </div>
       {subtitle && (
-        <span className="text-[10px] text-slate-400 font-medium">
+        <span className="text-xs text-slate-600 font-semibold">
           {subtitle}
         </span>
       )}
@@ -101,7 +101,7 @@ export function RangeSlider({
           step={step}
           value={value}
           onChange={e => onChange(Number(e.target.value))}
-          className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         />
       </div>
     </div>
@@ -121,13 +121,13 @@ interface NumberInputProps {
 export function NumberInput({ label, value, onChange, min = 0, max = 100, step = 0.01, suffix }: NumberInputProps) {
   return (
     <div className="flex flex-col gap-1.5 group">
-      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.15em] group-focus-within:text-blue-600 group-hover:text-slate-600 transition-colors">
+      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider group-focus-within:text-blue-600 group-hover:text-slate-900 transition-colors">
         {label}
       </label>
       <div className="
-        relative flex items-center bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5
-        hover:border-slate-300 focus-within:border-blue-500/70 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/5
-        transition-all duration-300
+        relative flex items-center bg-slate-50/80 border border-slate-200 rounded-xl px-4 py-2.5
+        hover:border-slate-300 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10
+        transition-all duration-300 shadow-sm
       ">
         <input
           type="number"
@@ -136,10 +136,10 @@ export function NumberInput({ label, value, onChange, min = 0, max = 100, step =
           max={max}
           step={step}
           onChange={e => onChange(Number(e.target.value))}
-          className="w-full bg-transparent text-sm font-bold text-slate-800 tabular-nums outline-none border-0 p-0 focus:ring-0"
+          className="w-full bg-transparent text-sm font-bold font-mono text-slate-900 outline-none border-0 p-0 focus:ring-0"
         />
         {suffix && (
-          <span className="text-[10px] font-bold text-slate-400 uppercase ml-2 select-none">
+          <span className="text-xs font-bold text-slate-500 uppercase ml-2 select-none">
             {suffix}
           </span>
         )}

@@ -11,107 +11,136 @@ export function formatBRL(val: number): string {
   return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export type RegimeDev = 'lucro_presumido' | 'pf';
+export type RegimeDev = 'simples' | 'lucro_presumido' | 'pf';
 
 export interface SimInputs {
   licencas: number;
   preco: number;
-  fixoDev: number;
-  taxPJ: number;     // percentual (ex: 12)
-  custoP: number;    // mensal parceiro
-  custoD: number;    // mensal dev (infra)
-  regimeDev: RegimeDev; // 'lucro_presumido' (17%) ou 'pf' (tabela IRPF)
-  pctDevCenario1?: number; // percentual Dev no Cenário 1 (ex: 30)
+  taxPJ: number;          // Alíquota Parceiro AA (%) - ex: 6%
+  taxDev: number;         // Alíquota Dev AB (%) - ex: 6%
+  custoP: number;         // Custo operacional Parceiro (mensal)
+  custoD: number;         // Custo infra Dev (mensal)
+  regimeDev: RegimeDev;
+  pctDevCenario1: number; // Percentual Dev no Cenário Flexível (%)
 }
 
 export interface ScenarioResult {
   id: number;
   label: string;
-  pShare: string;    // ex: "70%"
-  dShare: string;    // ex: "30%"
+  pShare: string;          // ex: "70%" ou "50%"
+  dShare: string;          // ex: "30%" ou "50%"
+  vb: number;              // Faturamento Bruto total da venda (VB)
+  vr: number;              // Repasse Dev / Base da Nota Fiscal (VR)
+  aaPct: number;           // Alíquota Parceiro AA %
+  abPct: number;           // Alíquota Dev AB %
   pBruto: number;
-  pImpostos: number;
+  pImpostos: number;       // Impostos Parceiro (VB * AA)
   pCustos: number;
   pLiq: number;
-  dBruto: number;
-  dIRPF: number;     // Valor do imposto do dev (seja PJ 17% ou IRPF PF)
+  dBruto: number;          // Valor da NF Dev (VR)
+  dIRPF: number;           // Impostos Dev (VR * AB)
   dTaxaTipo: RegimeDev;
   dImpostoLabel: string;
   dInfra: number;
   dLiq: number;
-  pctEquiv?: number; // só no cenário fixo
+  isEquilibrium: boolean;  // Se é a simulação 50%/50%
 }
 
 export function calcScenario(inputs: SimInputs): ScenarioResult[] {
-  const { licencas, preco, fixoDev, taxPJ, custoP, custoD, regimeDev = 'lucro_presumido', pctDevCenario1 = 30 } = inputs;
-  const brutoTotal = licencas * preco;
-  const impostoPJTotal = brutoTotal * (taxPJ / 100);
+  const {
+    licencas,
+    preco,
+    taxPJ,
+    taxDev,
+    custoP,
+    custoD,
+    regimeDev = 'simples',
+    pctDevCenario1 = 30,
+  } = inputs;
 
-  const dShareCen1 = pctDevCenario1 / 100;
-  const pShareCen1 = 1 - dShareCen1;
+  const vb = licencas * preco; // Faturamento bruto total da venda (VB)
+  const aa = Math.max(0, taxPJ / 100); // Alíquota do Parceiro AA (decimal)
 
-  const raw = [
-    { id: 1, label: `${pctDevCenario1}% Dev / ${100 - pctDevCenario1}% Par`, pShare: pShareCen1, dShare: dShareCen1, type: 'pct' as const },
-    { id: 2, label: '40% Dev / 60% Par', pShare: 0.60, dShare: 0.40, type: 'pct' as const },
-    { id: 3, label: 'Valor Fixo',         pShare: 0,    dShare: 0,    type: 'fixed' as const },
+  let ab = Math.max(0, taxDev / 100); // Alíquota do Dev AB (decimal)
+  let dImpostoLabel = `Imposto Dev (${taxDev}%)`;
+
+  if (regimeDev === 'lucro_presumido') {
+    ab = 0.17;
+    dImpostoLabel = 'Lucro Presumido (17%)';
+  } else if (regimeDev === 'simples') {
+    ab = taxDev / 100;
+    dImpostoLabel = `Simples Nacional (${taxDev}%)`;
+  } else if (regimeDev === 'pf') {
+    dImpostoLabel = 'Retenção IRPF (PF)';
+  }
+
+  const scenarios = [
+    {
+      id: 1,
+      label: `Simulação Flexível (${pctDevCenario1}% Dev / ${100 - pctDevCenario1}% Par)`,
+      k: pctDevCenario1 / 100,
+      isEquilibrium: pctDevCenario1 === 50,
+    },
   ];
 
-  return raw.map(s => {
-    let pBruto: number, dBruto: number;
-    let pImpostos = 0;
-    let pCustos = 0;
-    let dImpostosPJ = 0;
+  return scenarios.map(s => {
+    const k = s.k;
+    let vr = 0;
+    let dImpostos = 0;
+    let actualAbPct = regimeDev === 'lucro_presumido' ? 17 : taxDev;
 
-    if (s.type === 'fixed') {
-      dBruto = licencas * fixoDev;
-      pBruto = brutoTotal - dBruto;
-      pImpostos = impostoPJTotal;
-      pCustos = custoP * 12;
+    if (regimeDev === 'pf') {
+      // Estima o repasse base e calcula a alíquota efetiva do IRPF
+      const approxVr = (k * vb * (1 - aa)) / Math.max(0.1, 1 - 0.15 * (1 - k));
+      const vrMes = approxVr / 12;
+      const irpfMes = calcIRPF(vrMes);
+      const irpfAnual = irpfMes * 12;
+      const abEff = approxVr > 0 ? irpfAnual / approxVr : 0;
+      actualAbPct = abEff * 100;
+
+      // VR final ajustado pela alíquota efetiva IRPF
+      vr = (k * vb * (1 - aa)) / Math.max(0.1, 1 - abEff * (1 - k));
+      dImpostos = calcIRPF(vr / 12) * 12;
     } else {
-      pBruto = brutoTotal * s.pShare;
-      dBruto = brutoTotal * s.dShare;
-      pImpostos = impostoPJTotal;
-      pCustos = custoP * 12;
+      // Aplicação da fórmula contratual de equilíbrio tributário do arquivo html:
+      // VR = (k * VB * (1 - AA)) / (1 - AB * (1 - k))
+      // Quando k = 0.5 (50%), VR = (VB * (1 - AA)) / (2 - AB)
+      const denominator = Math.max(0.01, 1 - ab * (1 - k));
+      vr = (k * vb * (1 - aa)) / denominator;
+      dImpostos = vr * ab;
     }
 
-    const pLiq = pBruto - pImpostos - pCustos;
+    // Empresa A (Parceiro)
+    const pBruto = vb;
+    const pImpostos = vb * aa;
+    const pCustos = custoP * 12;
+    const pLiq = pBruto - pImpostos - vr - pCustos;
 
-    let dImpostoDev = 0;
-    let dLiq = 0;
-    let dImpostoLabel = '';
-
-    if (regimeDev === 'lucro_presumido') {
-      // 17% de Lucro Presumido sobre a receita/royalties do Dev
-      dImpostoDev = dBruto * 0.17;
-      dImpostoLabel = 'Imposto Lucro Pres. (17%)';
-      dLiq = dBruto - dImpostoDev - (custoD * 12);
-    } else {
-      // Tabela IRPF (Pessoa Física)
-      const dBrutoMes = dBruto / 12;
-      const dIRPFMes = calcIRPF(dBrutoMes);
-      dImpostoDev = dIRPFMes * 12;
-      dImpostoLabel = 'Retenção IRPF (PF)';
-      dLiq = (dBrutoMes - dIRPFMes - custoD) * 12;
-    }
-
-    const pctEquiv = s.type === 'fixed' ? (fixoDev / preco) * 100 : undefined;
+    // Empresa B (Desenvolvedor)
+    const dBruto = vr;
+    const dInfra = custoD * 12;
+    const dLiq = dBruto - dImpostos - dInfra;
 
     return {
       id: s.id,
       label: s.label,
-      pShare: `${Math.round(s.pShare * 100)}%`,
-      dShare: s.type === 'fixed' ? `${pctEquiv!.toFixed(1)}%` : `${Math.round(s.dShare * 100)}%`,
+      pShare: `${Math.round((1 - k) * 100)}%`,
+      dShare: `${Math.round(k * 100)}%`,
+      vb,
+      vr,
+      aaPct: taxPJ,
+      abPct: actualAbPct,
       pBruto,
       pImpostos,
       pCustos,
       pLiq,
       dBruto,
-      dIRPF: dImpostoDev,
+      dIRPF: dImpostos,
       dTaxaTipo: regimeDev,
       dImpostoLabel,
-      dInfra: custoD * 12,
+      dInfra,
       dLiq: Math.max(0, dLiq),
-      pctEquiv,
+      isEquilibrium: s.isEquilibrium,
     };
   });
 }
@@ -120,6 +149,8 @@ export function projectResult(results: ScenarioResult[], periodo: 'mensal' | 'an
   if (periodo === 'anual') return results;
   return results.map(r => ({
     ...r,
+    vb: r.vb / 12,
+    vr: r.vr / 12,
     pBruto: r.pBruto / 12,
     pImpostos: r.pImpostos / 12,
     pCustos: r.pCustos / 12,
@@ -130,3 +161,4 @@ export function projectResult(results: ScenarioResult[], periodo: 'mensal' | 'an
     dLiq: r.dLiq / 12,
   }));
 }
+

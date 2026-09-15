@@ -2,14 +2,14 @@ import { useState, useMemo } from 'react';
 import { SimInputs, calcScenario, ScenarioResult } from '../lib/calc';
 
 const DEFAULT_INPUTS: SimInputs = {
-  licencas: 30,
-  preco: 7500,
-  fixoDev: 3000,
-  taxPJ: 12,
+  licencas: 20,
+  preco: 7200,
+  taxPJ: 6,
+  taxDev: 6,
   custoP: 0,
-  custoD: 350,
-  regimeDev: 'lucro_presumido',
-  pctDevCenario1: 30,
+  custoD: 0,
+  regimeDev: 'simples',
+  pctDevCenario1: 50,
 };
 
 export function useSimulator() {

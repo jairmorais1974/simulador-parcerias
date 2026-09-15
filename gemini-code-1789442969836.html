@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Repasse & Equilíbrio Tributário - Preço Aberto</title>
+    <!-- Tailwind CSS para um design moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-p-6">
+    <div class="max-w-4xl mx-auto p-4 md:p-8">
+        
+        <!-- Cabeçalho -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-extrabold text-blue-400">Calculadora de Repasse Contratual</h1>
+            <p class="text-slate-400 mt-2">Simulação de equilíbrio financeiro líquido entre Parceiro e Desenvolvedor</p>
+        </header>
+
+        <!-- Formulário de Entradas -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-800 p-6 rounded-2xl shadow-xl border border-slate-700 mb-8">
+            <div>
+                <label class="block text-sm font-medium text-slate-300 mb-2">Valor Bruto da Venda (R$)</label>
+                <input type="number" id="vb" value="10000" step="100" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="calcular()">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-300 mb-2">Alíquota do Parceiro (%) [AA]</label>
+                <input type="number" id="aa" value="6" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="calcular()">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-300 mb-2">Alíquota da sua Empresa (%) [AB]</label>
+                <input type="number" id="ab" value="6" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="calcular()">
+            </div>
+        </div>
+
+        <!-- Resultados do Cálculo -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            
+            <!-- Card do Valor do Repasse -->
+            <div class="bg-blue-950/40 border border-blue-500/30 p-6 rounded-2xl shadow-lg flex flex-col justify-between">
+                <div>
+                    <span class="text-xs uppercase tracking-wider text-blue-400 font-semibold">Base da Nota Fiscal (VR)</span>
+                    <h2 class="text-3xl font-bold text-white mt-1" id="resVr">R$ 0,00</h2>
+                    <p class="text-sm text-slate-300 mt-2">Valor exato que a <strong>Empresa B</strong> deve emitir na Nota Fiscal de Serviço contra o Parceiro.</p>
+                </div>
+                <div class="mt-4 pt-4 border-t border-blue-900/50 text-xs text-slate-400">
+                    Fórmula: $VR = \frac{VB \times (1 - AA)}{2 - AB}$
+                </div>
+            </div>
+
+            <!-- Card do Saldo Líquido Final (Prova Real) -->
+            <div class="bg-emerald-950/40 border border-emerald-500/30 p-6 rounded-2xl shadow-lg flex flex-col justify-between">
+                <div>
+                    <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Saldo Líquido no Bolso (Ambos)</span>
+                    <h2 class="text-3xl font-bold text-white mt-1" id="resSaldo">R$ 0,00</h2>
+                    <p class="text-sm text-slate-300 mt-2">Dinheiro real livre de impostos que sobra idêntico para as duas partes após quitação das guias.</p>
+                </div>
+                <div class="mt-4 pt-4 border-t border-emerald-900/50 text-xs text-emerald-300/80 font-medium">
+                    ✓ Equilíbrio financeiro matemático atingido com sucesso.
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Detalhamento Passo a Passo -->
+        <div class="bg-slate-800 p-6 rounded-2xl shadow-xl border border-slate-700">
+            <h3 class="text-lg font-semibold text-slate-200 mb-4 border-b border-slate-700 pb-2">Detalhamento da Operação</h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                <!-- Empresa A -->
+                <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                    <h4 class="font-bold text-blue-400 mb-2">Empresa A (Parceiro)</h4>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>Faturamento Bruto: <span id="detVb" class="float-right font-mono">R$ 0,00</span></li>
+                        <li>(-) Imposto da Venda (DAS): <span id="detImpostoA" class="float-right font-mono text-red-400">R$ 0,00</span></li>
+                        <li>(-) Repasse ao Desenvolvedor: <span id="detRepasse" class="float-right font-mono text-amber-400">R$ 0,00</span></li>
+                        <li class="border-t border-slate-800 pt-2 font-bold text-white">= Saldo Líquido A: <span id="detSaldoA" class="float-right font-mono text-emerald-400">R$ 0,00</span></li>
+                    </ul>
+                </div>
+
+                <!-- Empresa B -->
+                <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                    <h4 class="font-bold text-purple-400 mb-2">Empresa B (Desenvolvedor)</h4>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>Valor da NF de Serviço (VR): <span id="detVr" class="float-right font-mono">R$ 0,00</span></li>
+                        <li>(-) Imposto do Serviço (DAS/DARF): <span id="detImpostoB" class="float-right font-mono text-red-400">R$ 0,00</span></li>
+                        <li class="border-t border-slate-800 pt-2 font-bold text-white mt-6">= Saldo Líquido B: <span id="detSaldoB" class="float-right font-mono text-emerald-400">R$ 0,00</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script de Cálculo -->
+    <script>
+        function formatarMoeda(valor) {
+            return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function calcular() {
+            let vb = parseFloat(document.getElementById('vb').value) || 0;
+            let aa = (parseFloat(document.getElementById('aa').value) || 0) / 100;
+            let ab = (parseFloat(document.getElementById('ab').value) || 0) / 100;
+
+            // Aplicação da fórmula da cláusula: VR = (VB * (1 - AA)) / (2 - AB)
+            let vr = (vb * (1 - aa)) / (2 - ab);
+
+            // Cálculos Empresa A
+            let impostoA = vb * aa;
+            let saldoA = vb - impostoA - vr;
+
+            // Cálculos Empresa B
+            let impostoB = vr * ab;
+            let saldoB = vr - impostoB;
+
+            // Atualização da Tela
+            document.getElementById('resVr').innerText = formatarMoeda(vr);
+            document.getElementById('resSaldo').innerText = formatarMoeda(saldoA);
+
+            document.getElementById('detVb').innerText = formatarMoeda(vb);
+            document.getElementById('detImpostoA').innerText = "- " + formatarMoeda(impostoA);
+            document.getElementById('detRepasse').innerText = "- " + formatarMoeda(vr);
+            document.getElementById('detSaldoA').innerText = formatarMoeda(saldoA);
+
+            document.getElementById('detVr').innerText = formatarMoeda(vr);
+            document.getElementById('detImpostoB').innerText = "- " + formatarMoeda(impostoB);
+            document.getElementById('detSaldoB').innerText = formatarMoeda(saldoB);
+        }
+
+        // Executa ao carregar
+        window.onload = calcular;
+    </script>
+</body>
+</html>
