@@ -7,6 +7,7 @@ import { SliderControl, NumberInput, RangeSlider } from './components/Controls';
 import { ScenarioCard } from './components/ScenarioCard';
 import { ComparisonChart } from './components/ComparisonChart';
 import { ExecutiveSummary } from './components/ExecutiveSummary';
+import { ContractFramework } from './components/ContractFramework';
 import {
   BarChart3,
   Settings2,
@@ -52,6 +53,13 @@ function App() {
     await authClient.signOut();
   };
 
+  const handleAlignWithContract = () => {
+    set('pctDevCenario1', 50);
+    if (inputs.regimeDev === 'pf') {
+      set('regimeDev', 'simples');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f1f5f9] text-slate-900 selection:bg-blue-600/10">
       {/* Orbs de fundo dinâmicos e suaves */}
@@ -80,7 +88,7 @@ function App() {
               </span>
             </h1>
             <p className="text-slate-600 text-sm md:text-base font-medium leading-relaxed max-w-xl">
-              Compare cenários de divisão de receita, calcule o valor exato da Nota Fiscal de repasse (VR) e avalie o impacto tributário entre Parceiro (AA) e Desenvolvedor (AB) para decidir com segurança.
+              Compare cenários de divisão de receita, calcule o valor exato da Nota Fiscal de repasse (VR) e avalie a aderência à <strong className="text-slate-800">Minuta V3 (Jair Morais &amp; Imperial Master)</strong> para decidir com segurança.
             </p>
           </div>
 
@@ -485,6 +493,12 @@ function App() {
               </div>
               <ComparisonChart results={chartResults} />
             </motion.div>
+
+            {/* Enquadramento Contratual (Minuta V3) */}
+            <ContractFramework
+              inputs={inputs}
+              onAlignWithContract={handleAlignWithContract}
+            />
           </div>
         </div>
 
