@@ -42,6 +42,7 @@ h1, h2, h3, h4 {
 
 .font-mono, .tabular-nums {
   font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Scrollbar Light */
