@@ -1,74 +1,130 @@
 import React from 'react';
+import { Minus, Plus } from 'lucide-react';
 
-interface Props {
-  label: string;
-  value: string | number;
-  valueSuffix?: string;
-  min: number;
-  max: number;
-  step?: number;
-  currentValue: number;
-  onChange: (v: number) => void;
-  accentColor?: string;
-  isCurrency?: boolean;
-}
-
-const formatCurrencyValue = (num: number) => {
-  return num.toLocaleString('pt-BR', {
+const formatCurrencyValue = (num: number) =>
+  num.toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-};
+
+const FIELD_BOX =
+  'relative flex items-center gap-2 bg-slate-50/90 border border-slate-200/90 rounded-xl px-3 py-2.5 ' +
+  'hover:border-slate-300 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10 ' +
+  'transition-all duration-200 shadow-xs';
+
+const LABEL =
+  'text-[11px] font-bold text-slate-600 uppercase tracking-wider group-focus-within:text-blue-700 transition-colors';
+
+function StepButton({
+  onClick,
+  children,
+  label,
+  disabled,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="w-7 h-7 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-blue-700 hover:border-blue-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+    >
+      {children}
+    </button>
+  );
+}
+
+interface SliderProps {
+  label: string;
+  /** mantido por compatibilidade; o valor exibido vem de currentValue */
+  value?: string | number;
+  min: number;
+  max: number;
+  step?: number;
+  currentValue: number;
+  onChange: (v: number) => void;
+  isCurrency?: boolean;
+  /** limite superior da barra deslizante (o campo aceita até `max`) */
+  sliderMax?: number;
+  hint?: React.ReactNode;
+  showSlider?: boolean;
+}
 
 export function SliderControl({
   label,
   min,
   max,
+  step = 1,
   currentValue,
   onChange,
-  accentColor = 'blue',
   isCurrency = false,
-}: Props) {
+  sliderMax,
+  hint,
+  showSlider = true,
+}: SliderProps) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (isCurrency) {
       const digits = e.target.value.replace(/\D/g, '');
-      const numericValue = Number(digits) / 100;
-      onChange(numericValue);
+      onChange(Math.min(max, Number(digits) / 100));
     } else {
-      onChange(Number(e.target.value));
+      onChange(Math.min(max, Number(e.target.value)));
     }
   };
 
-  const handleBlur = () => {
-    const bounded = Math.min(max, Math.max(min, currentValue));
-    onChange(bounded);
-  };
+  const rangeMax = Math.max(sliderMax ?? max, currentValue);
 
   return (
     <div className="flex flex-col gap-1.5 group">
-      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider group-focus-within:text-blue-700 group-hover:text-slate-900 transition-colors">
-        {label}
-      </label>
-      <div
-        className="
-          relative flex items-center bg-slate-50/90 border border-slate-200/90 rounded-xl px-3.5 py-2.5
-          hover:border-slate-300 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10
-          transition-all duration-200 shadow-xs
-        "
-      >
+      <div className="flex items-center justify-between gap-2">
+        <label className={LABEL}>{label}</label>
+        {hint && <span className="text-[10px] font-semibold text-slate-400 tabular-nums">{hint}</span>}
+      </div>
+      <div className={FIELD_BOX}>
+        <StepButton
+          label="Diminuir"
+          onClick={() => onChange(clamp(currentValue - step))}
+          disabled={currentValue <= min}
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </StepButton>
         <input
           type={isCurrency ? 'text' : 'number'}
+          inputMode={isCurrency ? 'numeric' : 'decimal'}
           value={isCurrency ? formatCurrencyValue(currentValue) : currentValue}
           onChange={handleChange}
-          onBlur={handleBlur}
-          className={`
-            w-full bg-transparent text-sm font-bold font-mono tabular-nums outline-none border-0 p-0 focus:ring-0
-            ${accentColor === 'blue' ? 'text-slate-900' : 'text-emerald-700'}
-          `}
+          onBlur={() => onChange(clamp(currentValue))}
+          className="w-full min-w-0 bg-transparent text-sm font-bold font-mono tabular-nums text-slate-900 text-center outline-none border-0 p-0 focus:ring-0"
         />
+        <StepButton
+          label="Aumentar"
+          onClick={() => onChange(clamp(currentValue + step))}
+          disabled={currentValue >= max}
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </StepButton>
       </div>
+      {showSlider && (
+        <input
+          type="range"
+          min={min}
+          max={rangeMax}
+          step={step}
+          value={currentValue}
+          onChange={e => onChange(Number(e.target.value))}
+          className="w-full h-1.5 mt-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none"
+          aria-label={label}
+        />
+      )}
     </div>
   );
 }
@@ -94,35 +150,42 @@ export function RangeSlider({
   subtitle?: string;
   presets?: Array<{ label: string; value: number }>;
 }) {
+  const pct = ((value - min) / Math.max(1, max - min)) * 100;
   return (
     <div className="flex flex-col gap-2.5 group">
       <div className="flex items-center justify-between gap-2">
-        <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider group-hover:text-blue-700 transition-colors">
-          {label}
-        </label>
+        <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{label}</label>
         <span className="px-2.5 py-1 bg-blue-50 border border-blue-200 text-blue-800 text-xs font-extrabold rounded-lg font-mono tabular-nums">
           {value}
           {suffix}
         </span>
       </div>
 
-      {subtitle && (
-        <span className="text-xs text-slate-600 font-semibold tabular-nums">
-          {subtitle}
-        </span>
-      )}
-
-      <div className="relative flex items-center pt-0.5">
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={e => onChange(Number(e.target.value))}
-          className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-        />
+      {/* Barra visual Dev x Parceiro */}
+      <div className="flex h-7 rounded-lg overflow-hidden border border-slate-200 text-[10px] font-bold tabular-nums">
+        <div
+          className="bg-blue-600 text-white flex items-center justify-start px-2 transition-all duration-200 whitespace-nowrap"
+          style={{ width: `${pct}%` }}
+        >
+          {pct >= 18 && `Dev ${value}%`}
+        </div>
+        <div className="bg-slate-500 text-white flex items-center justify-end px-2 flex-1 transition-all duration-200 whitespace-nowrap">
+          {pct <= 82 && `Parceiro ${100 - value}%`}
+        </div>
       </div>
+
+      {subtitle && <span className="text-xs text-slate-600 font-semibold tabular-nums">{subtitle}</span>}
+
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none"
+        aria-label={label}
+      />
 
       {presets && presets.length > 0 && (
         <div className="grid grid-cols-4 gap-1.5 pt-1">
@@ -157,6 +220,8 @@ interface NumberInputProps {
   max?: number;
   step?: number;
   suffix?: string;
+  disabled?: boolean;
+  hint?: React.ReactNode;
 }
 
 export function NumberInput({
@@ -167,34 +232,31 @@ export function NumberInput({
   max = 100,
   step = 0.01,
   suffix,
+  disabled,
+  hint,
 }: NumberInputProps) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
   return (
-    <div className="flex flex-col gap-1.5 group">
-      <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider group-focus-within:text-blue-700 group-hover:text-slate-900 transition-colors">
-        {label}
-      </label>
-      <div
-        className="
-          relative flex items-center bg-slate-50/90 border border-slate-200/90 rounded-xl px-3.5 py-2.5
-          hover:border-slate-300 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10
-          transition-all duration-200 shadow-xs
-        "
-      >
+    <div className={`flex flex-col gap-1.5 group ${disabled ? 'opacity-55' : ''}`}>
+      <label className={LABEL}>{label}</label>
+      <div className={`${FIELD_BOX} ${disabled ? 'pointer-events-none' : ''}`}>
         <input
           type="number"
+          inputMode="decimal"
           value={value}
           min={min}
           max={max}
           step={step}
+          disabled={disabled}
           onChange={e => onChange(Number(e.target.value))}
+          onBlur={() => onChange(Number(clamp(value).toFixed(2)))}
           className="w-full bg-transparent text-sm font-bold font-mono tabular-nums text-slate-900 outline-none border-0 p-0 focus:ring-0"
         />
         {suffix && (
-          <span className="text-xs font-bold text-slate-500 uppercase ml-2 select-none">
-            {suffix}
-          </span>
+          <span className="text-xs font-bold text-slate-500 uppercase select-none">{suffix}</span>
         )}
       </div>
+      {hint && <span className="text-[10px] font-medium text-slate-500 leading-snug">{hint}</span>}
     </div>
   );
 }

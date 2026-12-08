@@ -342,7 +342,11 @@ export function ScenarioCard({
                 </span>
               )}
             </div>
-            <span className="text-lg md:text-xl font-extrabold font-mono tabular-nums text-blue-700">
+            <span
+              className={`text-lg md:text-xl font-extrabold font-mono tabular-nums ${
+                s.dLiq >= 0 ? 'text-blue-700' : 'text-rose-600'
+              }`}
+            >
               {formatBRL(s.dLiq)}
             </span>
           </div>

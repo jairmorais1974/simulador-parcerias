@@ -1,10 +1,24 @@
-// Tabela progressiva IRPF 2024 (base mensal)
+// Tabela progressiva mensal do IRPF (vigente desde mai/2025)
+function irpfTabela(mensal: number): number {
+  if (mensal <= 2428.8) return 0;
+  if (mensal <= 2826.65) return mensal * 0.075 - 182.16;
+  if (mensal <= 3751.05) return mensal * 0.15 - 394.16;
+  if (mensal <= 4664.68) return mensal * 0.225 - 675.49;
+  return mensal * 0.275 - 908.73;
+}
+
+// IRPF mensal 2026 (Lei 15.270/2025): tabela progressiva + redutor
+// - base de cálculo com desconto simplificado mensal (R$ 607,20)
+// - até R$ 5.000,00: redução de até R$ 312,89 (isenção na prática)
+// - de R$ 5.000,01 a R$ 7.350,00: redução de R$ 978,62 - 0,133145 × rendimento
+const DESCONTO_SIMPLIFICADO_MENSAL = 607.2;
 export function calcIRPF(mensal: number): number {
-  if (mensal <= 2259.20) return 0;
-  if (mensal <= 2826.65) return mensal * 0.075 - 169.44;
-  if (mensal <= 3751.05) return mensal * 0.15 - 381.44;
-  if (mensal <= 4664.68) return mensal * 0.225 - 662.77;
-  return mensal * 0.275 - 896.00;
+  if (mensal <= 0) return 0;
+  const base = irpfTabela(Math.max(0, mensal - DESCONTO_SIMPLIFICADO_MENSAL));
+  let reducao = 0;
+  if (mensal <= 5000) reducao = Math.min(312.89, base);
+  else if (mensal <= 7350) reducao = Math.max(0, 978.62 - 0.133145 * mensal);
+  return Math.max(0, base - reducao);
 }
 
 export function formatBRL(val: number): string {
@@ -90,17 +104,22 @@ export function calcScenario(inputs: SimInputs): ScenarioResult[] {
     let actualAbPct = regimeDev === 'lucro_presumido' ? 17 : taxDev;
 
     if (regimeDev === 'pf') {
-      // Estima o repasse base e calcula a alíquota efetiva do IRPF
-      const approxVr = (k * vb * (1 - aa)) / Math.max(0.1, 1 - 0.15 * (1 - k));
-      const vrMes = approxVr / 12;
-      const irpfMes = calcIRPF(vrMes);
-      const irpfAnual = irpfMes * 12;
-      const abEff = approxVr > 0 ? irpfAnual / approxVr : 0;
-      actualAbPct = abEff * 100;
-
-      // VR final ajustado pela alíquota efetiva IRPF
-      vr = (k * vb * (1 - aa)) / Math.max(0.1, 1 - abEff * (1 - k));
-      dImpostos = calcIRPF(vr / 12) * 12;
+      // Resolve exatamente a partilha com IRPF progressivo:
+      // VR - IR(VR) = k × (VB×(1-AA) - IR(VR))  =>  f(VR) = VR - (1-k)×IR(VR) - k×L = 0
+      // f é crescente (alíquota marginal < 100%), então a bisseção em [0, L] converge.
+      const L = vb * (1 - aa);
+      const irAnual = (v: number) => calcIRPF(v / 12) * 12;
+      const f = (v: number) => v - (1 - k) * irAnual(v) - k * L;
+      let lo = 0;
+      let hi = Math.max(0, L);
+      for (let i = 0; i < 80; i++) {
+        const mid = (lo + hi) / 2;
+        if (f(mid) < 0) lo = mid;
+        else hi = mid;
+      }
+      vr = (lo + hi) / 2;
+      dImpostos = irAnual(vr);
+      actualAbPct = vr > 0 ? (dImpostos / vr) * 100 : 0;
     } else {
       // Aplicação da fórmula contratual de equilíbrio tributário do arquivo html:
       // VR = (k * VB * (1 - AA)) / (1 - AB * (1 - k))
@@ -139,10 +158,31 @@ export function calcScenario(inputs: SimInputs): ScenarioResult[] {
       dTaxaTipo: regimeDev,
       dImpostoLabel,
       dInfra,
-      dLiq: Math.max(0, dLiq),
+      dLiq,
       isEquilibrium: s.isEquilibrium,
     };
   });
+}
+
+/**
+ * Menor quantidade de licenças (por ano) para que Parceiro e Dev
+ * tenham saldo líquido >= 0 com os parâmetros atuais. Retorna null se inatingível.
+ */
+export function calcBreakEvenLicencas(inputs: SimInputs, maxLicencas = 1_000_000): number | null {
+  const ok = (n: number) => {
+    const r = calcScenario({ ...inputs, licencas: n })[0];
+    return r.pLiq >= 0 && r.dLiq >= 0;
+  };
+  if (inputs.custoP <= 0 && inputs.custoD <= 0) return 0;
+  if (inputs.preco <= 0 || !ok(maxLicencas)) return null;
+  let lo = 0;
+  let hi = maxLicencas;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ok(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
 }
 
 export function projectResult(results: ScenarioResult[], periodo: 'mensal' | 'anual'): ScenarioResult[] {
