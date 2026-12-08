@@ -12,13 +12,10 @@ import {
   BarChart3,
   Settings2,
   HelpCircle,
-  LogOut,
-  User as UserIcon,
   Calculator,
   SlidersHorizontal,
   Layers,
 } from 'lucide-react';
-import { authClient } from './lib/auth-client';
 
 const SPLIT_PRESETS = [
   { label: '30/70', value: 30 },
@@ -28,13 +25,6 @@ const SPLIT_PRESETS = [
 ];
 
 function App() {
-  const session = {
-    user: {
-      name: 'Usuário Convidado',
-      email: 'convidado@simulador.com',
-    },
-  };
-
   const { inputs, set, results, brutoTotal, periodo, setPeriodo } = useSimulator();
 
   const displayedResults = projectResult(results, periodo);
@@ -48,10 +38,6 @@ function App() {
   const chartResults = analysis.isCustomSplit
     ? [analysis.current, analysis.baseline50]
     : displayedResults;
-
-  const handleLogout = async () => {
-    await authClient.signOut();
-  };
 
   const handleAlignWithContract = () => {
     set('pctDevCenario1', 50);
@@ -93,31 +79,6 @@ function App() {
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3.5">
-            {session && (
-              <div className="flex items-center justify-between sm:justify-start gap-3 px-4 py-2.5 bg-white border border-slate-200 rounded-xl shadow-xs backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center border border-blue-100">
-                    <UserIcon className="w-4 h-4 text-blue-600" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold text-slate-900 leading-tight">
-                      {session.user.name}
-                    </span>
-                    <span className="text-[10px] font-semibold text-slate-500 leading-tight">
-                      {session.user.email}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={handleLogout}
-                  className="ml-2 p-1.5 hover:bg-slate-100 text-slate-400 hover:text-rose-500 rounded-lg transition-colors cursor-pointer"
-                  title="Sair"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
             <div className="bg-white border border-slate-200 rounded-2xl px-6 py-4 shadow-xs backdrop-blur-md">
               <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 lg:text-right">
                 {periodo === 'anual'
